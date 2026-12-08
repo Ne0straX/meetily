@@ -96,6 +96,8 @@ pub fn bundled_dirs(exe_dir: Option<&Path>, resource_dir: Option<&Path>) -> Vec<
             dirs.push(d);
         }
     }
+    // Source-tree copy, for development builds only: a release binary must not carry a build path.
+    #[cfg(debug_assertions)]
     dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join(&rel));
     dirs
 }
