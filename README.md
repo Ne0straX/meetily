@@ -1,3 +1,5 @@
+> **This is a modified version of [Meetily](https://github.com/Zackriya-Solutions/meetily) by Zackriya Solutions**, adding on-device speaker identification and recording deletion. It is not an official release. Download the Windows build from this fork's [Releases](../../releases).
+
 <div align="center" style="border-bottom: none">
     <h1>
         <img src="docs/Meetily-6.png" style="border-radius: 10px;" />
