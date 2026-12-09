@@ -327,9 +327,34 @@ pub const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 300; // 5 minutes
 /// Generation timeout (how long to wait for a response)
 pub const GENERATION_TIMEOUT_SECS: u64 = 900; // 15 minutes
 
+/// Upper bound for one generation, however long the meeting.
+pub const MAX_GENERATION_TIMEOUT_SECS: u64 = 3600; // 1 hour
+
+/// How long to wait for one generation. Reading the prompt dominates on long meetings and grows
+/// with its length, so the 15-minute base gets one extra second per 100 prompt characters
+/// (about 25 tokens, a slow CPU rate), capped at an hour.
+pub fn generation_timeout_secs(prompt_chars: usize) -> u64 {
+    let extra = (prompt_chars / 100) as u64;
+    GENERATION_TIMEOUT_SECS
+        .saturating_add(extra)
+        .min(MAX_GENERATION_TIMEOUT_SECS)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generation_timeout_grows_with_the_prompt_and_is_capped() {
+        assert_eq!(generation_timeout_secs(0), GENERATION_TIMEOUT_SECS);
+        assert_eq!(generation_timeout_secs(5_000), GENERATION_TIMEOUT_SECS + 50);
+        // a 90-minute meeting (~90k prompt characters) gets about 30 minutes
+        assert_eq!(generation_timeout_secs(90_000), 1_800);
+        assert_eq!(
+            generation_timeout_secs(10_000_000),
+            MAX_GENERATION_TIMEOUT_SECS
+        );
+    }
 
     #[test]
     fn qwen35_models_are_registered_with_expected_metadata() {
