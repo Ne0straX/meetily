@@ -431,6 +431,13 @@ impl WhisperEngine {
     fn is_meaningless_output(text: &str) -> bool {
         let text_lower = text.to_lowercase();
 
+        // Some fine-tuned Whisper models (Oriserve's Hindi2Hinglish, for one) answer silence with
+        // "nan", the blank label they were trained on. Only a segment that is nothing but that
+        // word is dropped.
+        if text_lower.trim_matches(|c: char| !c.is_alphanumeric()) == "nan" {
+            return true;
+        }
+
         // Check for common meaningless patterns
         let meaningless_patterns = [
             "thank you for watching",
@@ -1160,6 +1167,16 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::oneshot;
     use tokio::time::{timeout, Duration};
+
+    #[test]
+    fn a_bare_nan_segment_is_dropped_but_the_word_in_speech_is_kept() {
+        assert_eq!(WhisperEngine::clean_repetitive_text("nan"), "");
+        assert_eq!(WhisperEngine::clean_repetitive_text(" NaN. "), "");
+        assert_eq!(
+            WhisperEngine::clean_repetitive_text("Nan ne kaha tha ki meeting kal hai"),
+            "Nan ne kaha tha ki meeting kal hai"
+        );
+    }
 
     fn tiny_model(models: &[ModelInfo]) -> &ModelInfo {
         models
