@@ -154,6 +154,11 @@ fn english_markdown_after_normalization_result(
     }
 }
 
+/// Summary language code for Hindi written in Roman script, mixed with English (Hinglish).
+pub(crate) const HINGLISH_CODE: &str = "hi-latn";
+const HINGLISH_LANGUAGE_NAME: &str =
+    "Hinglish (Hindi written in the Roman alphabet, keeping English words and technical terms in English; never Devanagari)";
+
 /// Maps a BCP-47 tag to the English language name used inside LLM prompts.
 ///
 /// LLMs respond far more reliably to "in Spanish" than to "in es". Regional
@@ -165,6 +170,8 @@ pub(crate) fn language_name_from_code(code: &str) -> Option<&'static str> {
     let lookup: &str = match normalised.as_str() {
         "zh-cn" => "zh",
         "zh-tw" => return Some("Traditional Chinese"),
+        // Hinglish: the name is the instruction the translation prompt receives.
+        "hi-latn" => return Some(HINGLISH_LANGUAGE_NAME),
         other => other.split('-').next().unwrap_or(other),
     };
     match lookup {

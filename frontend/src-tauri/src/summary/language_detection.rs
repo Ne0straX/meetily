@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 use whatlang::{detect, Lang};
 
-use super::processor::language_name_from_code;
+use super::processor::{language_name_from_code, HINGLISH_CODE};
 
 const MIN_MEANINGFUL_CHARS: usize = 20;
 const MIN_RELIABLE_CONFIDENCE: f64 = 0.25;
@@ -37,6 +37,12 @@ pub(crate) fn detect_summary_language(transcript_texts: &[String]) -> SummaryLan
             continue;
         }
         saw_meaningful_text = true;
+
+        // Hindi written in Roman script looks like Italian to whatlang, so it is recognised here.
+        if is_romanized_hindi(cleaned) {
+            *weights.entry(HINGLISH_CODE).or_insert(0) += meaningful_chars;
+            continue;
+        }
 
         let Some(info) = detect(cleaned) else {
             saw_low_confidence = true;
@@ -114,6 +120,46 @@ fn summarize_weighted_detection(
     }
 }
 
+/// Common Hindi words as they are written in Roman script. Words that are also everyday Italian,
+/// Spanish or Portuguese ("se", "ne", "me", "to", "na", "a") are left out.
+const ROMANIZED_HINDI_WORDS: &[&str] = &[
+    "hai", "hain", "tha", "thi", "hoga", "hogi", "honge", "kya", "kyun", "kyunki", "kaise", "kab",
+    "kahan", "nahi", "nahin", "haan", "aur", "lekin", "phir", "bhi", "abhi", "ab", "jab", "tab",
+    "yah", "yeh", "woh", "wo", "ye", "ka", "ki", "ke", "ko", "mein", "main", "mujhe", "mera",
+    "meri", "hum", "humko", "aap", "aapke", "aapka", "aapko", "tum", "tumhe", "apne", "apna",
+    "apni", "isko", "usko", "iska", "uska", "liye", "wala", "wali", "kar", "karo", "karna",
+    "karke", "kiya", "karoonga", "karunga", "karenge", "raha", "rahi", "rahe", "gaya", "gayi",
+    "chahiye", "chaahie", "thik", "theek", "accha", "achha", "acha", "matlab", "kuch", "bahut",
+    "baat", "chuka", "chuki", "sakte", "sakta", "dekho", "suno", "bolo", "batao", "hota", "hoti",
+    "hote", "haal",
+];
+
+/// True when a Latin-script segment reads as Hindi: at least two different common Hindi words that
+/// make up a fifth or more of its words.
+fn is_romanized_hindi(text: &str) -> bool {
+    if !text
+        .chars()
+        .filter(|c| c.is_alphabetic())
+        .all(|c| c.is_ascii_alphabetic())
+    {
+        return false;
+    }
+    let words: Vec<String> = text
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_ascii_lowercase())
+        .collect();
+    let mut hindi: Vec<&str> = words
+        .iter()
+        .map(String::as_str)
+        .filter(|w| ROMANIZED_HINDI_WORDS.contains(w))
+        .collect();
+    let total_hindi = hindi.len();
+    hindi.sort_unstable();
+    hindi.dedup();
+    hindi.len() >= 2 && total_hindi * 5 >= words.len()
+}
+
 fn meaningful_char_count(text: &str) -> usize {
     text.chars().filter(|c| c.is_alphabetic()).count()
 }
@@ -188,6 +234,56 @@ mod tests {
         ]);
 
         assert_eq!(detect_summary_language(&texts).language, Some("en".to_string()));
+    }
+
+    #[test]
+    fn transcript_summary_language_detects_hinglish_when_it_dominates() {
+        let texts = strings(&[
+            "Thik hai, chalo agenda dekhte hain.",
+            "Okay, let us go through the agenda quickly.",
+            "Mujhe lagta hai ki testing abhi baaki hai aur woh pehle karni chahiye.",
+            "Haan, release ki date kya hai, kisi ko pata hai? Main report bhej dunga.",
+        ]);
+
+        assert_eq!(
+            detect_summary_language(&texts).language,
+            Some(HINGLISH_CODE.to_string())
+        );
+        assert!(language_name_from_code(HINGLISH_CODE)
+            .unwrap()
+            .starts_with("Hinglish"));
+    }
+
+    #[test]
+    fn transcript_summary_language_keeps_english_when_hinglish_is_a_minority() {
+        let texts = strings(&[
+            "Theek hai, ab design review shuru karte hain.",
+            "The team spent most of the meeting reviewing launch risks, customer feedback, engineering follow-ups, staffing constraints, and the next release timeline.",
+        ]);
+
+        assert_eq!(detect_summary_language(&texts).language, Some("en".to_string()));
+    }
+
+    #[test]
+    fn transcript_summary_language_still_detects_italian() {
+        let texts = strings(&[
+            "Il team ha esaminato la tabella di marcia, discusso i rischi del rilascio e concordato le prossime tappe.",
+            "Hai fatto un ottimo lavoro con la documentazione e con i test di verifica della qualità.",
+        ]);
+
+        assert_eq!(detect_summary_language(&texts).language, Some("it".to_string()));
+    }
+
+    #[test]
+    fn romanized_hindi_needs_several_hindi_words() {
+        assert!(is_romanized_hindi(
+            "Aap kal meeting mein aa rahe ho kya?"
+        ));
+        assert!(!is_romanized_hindi("Hai fatto un ottimo lavoro oggi"));
+        assert!(!is_romanized_hindi(
+            "The main point of the meeting was the release plan"
+        ));
+        assert!(!is_romanized_hindi("क्या हाल है आपके"));
     }
 
     #[test]
