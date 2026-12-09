@@ -128,6 +128,12 @@ export const MODEL_CONFIGS: Record<string, Partial<ModelInfo>> = {
     size_mb: 1031,
     accuracy: 'High',
     speed: 'Slow'
+  },
+  'hinglish-large-v3-turbo-q5_0': {
+    description: 'Hindi and English mixed (Hinglish), written in Roman script.',
+    size_mb: 547,
+    accuracy: 'High',
+    speed: 'Medium'
   }
 };
 
@@ -215,7 +221,9 @@ export function getModelTagline(modelName: string, speed: ProcessingSpeed, accur
 
   // Key feature based on model and accuracy
   let featureText = '';
-  if (baseName === 'large-v3') {
+  if (baseName === 'hinglish-large-v3-turbo') {
+    featureText = 'Hindi + English, Roman script';
+  } else if (baseName === 'large-v3') {
     featureText = 'Most accurate';
   } else if (baseName === 'large-v3-turbo') {
     featureText = 'Best accuracy with speed';

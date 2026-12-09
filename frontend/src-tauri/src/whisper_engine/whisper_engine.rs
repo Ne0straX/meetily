@@ -205,6 +205,9 @@ impl WhisperEngine {
 
         for &(name, filename, size_mb, accuracy, speed, description) in model_configs {
             let model_path = models_dir.join(filename);
+            if crate::config::is_local_only_model(name) && !model_path.exists() {
+                continue; // nothing to download it from
+            }
             let status = if model_path.exists() {
                 // Check if file size is reasonable (at least 1MB for a valid model)
                 match std::fs::metadata(&model_path) {

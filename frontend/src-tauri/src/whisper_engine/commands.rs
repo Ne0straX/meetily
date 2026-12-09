@@ -90,6 +90,9 @@ fn discover_models_standalone() -> Result<Vec<ModelInfo>, String> {
 
     for &(name, filename, size_mb, accuracy, speed, description) in model_configs {
         let model_path = whisper_dir.join(filename);
+        if crate::config::is_local_only_model(name) && !model_path.exists() {
+            continue; // nothing to download it from
+        }
         let status = if model_path.exists() {
             match std::fs::metadata(&model_path) {
                 Ok(metadata) => {
