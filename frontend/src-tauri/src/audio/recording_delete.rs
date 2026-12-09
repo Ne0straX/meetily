@@ -12,7 +12,6 @@
 //! its parent is exactly the meeting folder (or its `.checkpoints` folder); symbolic links and
 //! junctions are never followed or touched.
 
-use crate::audio::call_track::CALL_TRACK_FILE_NAME;
 use crate::database::repositories::meeting::MeetingsRepository;
 use crate::state::AppState;
 use log::{info, warn};
@@ -316,6 +315,7 @@ pub async fn delete_meeting_recording(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::call_track::CALL_TRACK_FILE_NAME;
     use std::cell::RefCell;
 
     /// Records what it was asked to move; does not delete anything.
