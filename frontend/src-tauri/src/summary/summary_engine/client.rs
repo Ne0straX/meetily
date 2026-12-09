@@ -157,6 +157,7 @@ pub async fn generate_with_builtin(
     // Apply model-specific chat template
     let formatted_prompt =
         models::format_prompt(&model_def.template, system_prompt, user_prompt)?;
+    let prompt_chars = formatted_prompt.len();
     // Get or initialize sidecar manager
     let manager = {
         let mut global_manager = SIDECAR_MANAGER.lock().await;
@@ -198,9 +199,12 @@ pub async fn generate_with_builtin(
     let request_json = serde_json::to_string(&request)?;
 
     // Send request with timeout
-    let timeout = Duration::from_secs(models::GENERATION_TIMEOUT_SECS);
+    let timeout = Duration::from_secs(models::generation_timeout_secs(prompt_chars));
 
-    log::info!("Sending generation request to sidecar");
+    log::info!(
+        "Sending generation request to sidecar (timeout {}s)",
+        timeout.as_secs()
+    );
 
     // Race between send_request and cancellation token
     let response_json = if let Some(token) = cancellation_token {
