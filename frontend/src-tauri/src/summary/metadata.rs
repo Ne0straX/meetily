@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::processor::language_name_from_code;
+use super::processor::{language_name_from_code, HINGLISH_CODE};
 
 const SUMMARY_LANGUAGE_FIELD: &str = "summary_language";
 const DETECTED_SUMMARY_LANGUAGE_FIELD: &str = "detected_summary_language";
@@ -130,7 +130,9 @@ fn normalise_supported_summary_language(raw: &str) -> Result<String> {
     }
 
     Ok(match code.as_str() {
+        // Codes that name a language of their own, not a regional variant of their base.
         "zh-tw" => code,
+        c if c == HINGLISH_CODE => code,
         "zh-cn" => "zh".to_string(),
         other => other.split('-').next().unwrap_or(other).to_string(),
     })
@@ -140,6 +142,29 @@ fn normalise_supported_summary_language(raw: &str) -> Result<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn hinglish_summary_language_is_not_cut_down_to_hindi() {
+        let dir = tempfile::tempdir().unwrap();
+
+        write_summary_language_to_metadata(dir.path(), Some("hi-latn")).unwrap();
+        write_detected_summary_language_to_metadata(dir.path(), Some("HI_LATN")).unwrap();
+
+        assert_eq!(
+            read_summary_language_from_metadata(dir.path()).unwrap(),
+            Some("hi-latn".to_string())
+        );
+        assert_eq!(
+            read_detected_summary_language_from_metadata(dir.path()).unwrap(),
+            Some("hi-latn".to_string())
+        );
+        // Regional variants are still stored as their base language.
+        write_summary_language_to_metadata(dir.path(), Some("pt-BR")).unwrap();
+        assert_eq!(
+            read_summary_language_from_metadata(dir.path()).unwrap(),
+            Some("pt".to_string())
+        );
+    }
 
     #[test]
     fn summary_language_missing_field_returns_none() {
