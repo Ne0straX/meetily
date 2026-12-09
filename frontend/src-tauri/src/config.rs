@@ -33,4 +33,16 @@ pub const WHISPER_MODEL_CATALOG: &[(&str, &str, u32, &str, &str, &str)] = &[
     ("medium-q5_0", "ggml-medium-q5_0.bin", 514, "High", "Medium", "Quantized medium model, professional quality"),
     ("large-v3-turbo-q5_0", "ggml-large-v3-turbo-q5_0.bin", 547, "High", "Medium", "Quantized large model, best balance"),
     ("large-v3-q5_0", "ggml-large-v3-q5_0.bin", 1031, "High", "Slow", "Quantized large model, high accuracy"),
+
+    // Hindi + English (Hinglish), written in Roman script. Not downloadable: listed only when its file
+    // is already in the models folder (converted from Oriserve/Whisper-Hindi2Hinglish-Apex, Apache-2.0).
+    (HINGLISH_MODEL, "ggml-hinglish-large-v3-turbo-q5_0.bin", 547, "High", "Medium", "Hindi and English mixed, written in Roman script"),
 ];
+
+/// Catalog name of the Hinglish model (no download URL; see `is_local_only_model`).
+pub const HINGLISH_MODEL: &str = "hinglish-large-v3-turbo-q5_0";
+
+/// Models that can't be downloaded from the app; they are listed only when their file exists.
+pub fn is_local_only_model(name: &str) -> bool {
+    name == HINGLISH_MODEL
+}
